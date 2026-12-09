@@ -1,0 +1,39 @@
+name: Build Echecs (Windows .exe + Android .apk)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install pygame pyinstaller
+      - run: pyinstaller Echecs.spec
+      - run: pyinstaller Echecs-Serveur.spec
+      - uses: actions/upload-artifact@v4
+        with: { name: Echecs-windows, path: dist/*.exe }
+
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libffi-dev libssl-dev
+          pip install buildozer "cython<3"
+      - name: Preparer le SDK (premier passage, echec attendu)
+        run: buildozer -v android debug || true
+      - name: Installer des build-tools stables
+        run: yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;34.0.0"
+      - name: Build APK
+        run: buildozer -v android debug
+      - uses: actions/upload-artifact@v4
+        with: { name: Echecs-android, path: bin/*.apk }
