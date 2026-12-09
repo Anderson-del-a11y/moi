@@ -1,0 +1,22 @@
+# Déploiement sur Fly.io (supporte le TCP brut) : fly launch --no-deploy puis fly deploy
+app = "echecs-anderson"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 5555
+  auto_stop_machines = "off"    # le serveur garde les parties en mémoire : ne pas l'arrêter
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    port = 5555
+    handlers = ["tls"]   # Fly gère le TLS (IPv4 partagée gratuite) et transmet en clair au serveur
+
+# Base SQLite persistante (joueurs, Elo, tournois) : fly volumes create echecs_data --size 1
+[mounts]
+  source = "echecs_data"
+  destination = "/data"
