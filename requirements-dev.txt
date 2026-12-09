@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8
+chess>=1.10      # arbitre de référence pour tests/test_rules.py
+pyflakes
