@@ -1,5 +1,5 @@
 # Déploiement sur Fly.io (supporte le TCP brut) : fly launch --no-deploy puis fly deploy
-app = "echecs-anderson.fly.dev"          # ← nom unique de votre app ; l'adresse sera echecs-serveur.fly.dev
+app = "echecs-anderson"          # ← nom unique de votre app ; l'adresse sera echecs-serveur.fly.dev
 primary_region = "cdg"
 
 [build]
