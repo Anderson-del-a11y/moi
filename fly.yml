@@ -1,0 +1,49 @@
+# Déploiement du serveur d'échecs sur Fly.io, depuis GitHub (sans installer flyctl chez vous).
+# Utilisation : onglet Actions > « Deployer le serveur sur Fly.io » > Run workflow.
+# Prérequis : un secret de dépôt FLY_API_TOKEN (voir les explications données avec ce fichier).
+name: Deployer le serveur sur Fly.io
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Lire le nom de l'application dans fly.toml
+        run: |
+          APP=$(grep -m1 '^app *=' fly.toml | sed 's/^app *= *"\(.*\)".*/\1/')
+          REGION=$(grep -m1 '^primary_region *=' fly.toml | sed 's/^primary_region *= *"\(.*\)".*/\1/')
+          # Tolère « echecs-anderson.fly.dev » : Fly attend seulement « echecs-anderson »
+          APP="${APP%.fly.dev}"
+          APP=$(echo "$APP" | tr 'A-Z_' 'a-z-')
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          echo "REGION=$REGION" >> "$GITHUB_ENV"
+          echo "Application : $APP (région $REGION)"
+
+      - name: Créer l'application si elle n'existe pas encore
+        run: flyctl status -a "$APP" >/dev/null 2>&1 || flyctl apps create "$APP"
+
+      - name: Créer le volume de données (classement Elo, tournois) si absent
+        run: |
+          flyctl volumes list -a "$APP" | grep -q echecs_data || \
+            flyctl volumes create echecs_data --size 1 --region "$REGION" -a "$APP" --yes
+
+      - name: Attribuer les adresses IP publiques (gratuites) si absentes
+        run: |
+          flyctl ips list -a "$APP" | grep -q v6 || flyctl ips allocate-v6 -a "$APP"
+          flyctl ips list -a "$APP" | grep -q v4 || flyctl ips allocate-v4 --shared -a "$APP"
+
+      - name: Déployer
+        run: flyctl deploy --remote-only -a "$APP"
+
+      - name: État final
+        run: |
+          flyctl status -a "$APP"
+          echo "Adresse du serveur : $APP.fly.dev  (port 5555)"
